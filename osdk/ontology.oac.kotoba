@@ -1,0 +1,136 @@
+; Pure Kotoba S-form Companion Ontology for com-junkawasaki/bpmn-sdk-rs
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology com.junkawasaki.bpmnprocessmodeling.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:verification-state :hypothesis)
+  (:as-of "2026-12-16")
+  (:authority "com-junkawasaki/bpmn-sdk-rs")
+  (:iri-base "https://itonami.cloud/ns/bpmn-process-modeling#")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba" "itonami/ontology/oac-keisan-shushu.kotoba"])
+
+  (class :bpmn-process-modeling/ProcessDefinition
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :bpmn-process-modeling/entityId)
+    (:required [:bpmn-process-modeling/entityId :bpmn-process-modeling/processName :bpmn-process-modeling/version :bpmn-process-modeling/isDeployed])
+    (:invariant "A ProcessDefinition must have at least one ProcessElement and must pass all active ValidationRules before a RuntimeDeployment can be created")
+    (:meaning "Ensures that every process definition is structurally valid and version-controlled before deployment."))
+
+  (class :bpmn-process-modeling/ProcessElement
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :bpmn-process-modeling/entityId)
+    (:required [:bpmn-process-modeling/entityId :bpmn-process-modeling/elementName :bpmn-process-modeling/elementType :bpmn-process-modeling/conditionExpression :bpmn-process-modeling/isExecutable])
+    (:invariant "If a HumanTaskDefinition has a non-zero slaDurationMinutes and escalationEnabled is true, an escalation must be triggered when the SLA is br")
+    (:meaning "Guarantees that human tasks with SLA durations are monitored and escalated when deadlines are exceeded."))
+
+  (class :bpmn-process-modeling/HumanTaskDefinition
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :bpmn-process-modeling/entityId)
+    (:required [:bpmn-process-modeling/entityId :bpmn-process-modeling/taskName :bpmn-process-modeling/assigneeExpression :bpmn-process-modeling/slaDurationMinutes :bpmn-process-modeling/escalationEnabled])
+    (:invariant "A RuntimeDeployment with status 'active' must have a corresponding ProcessDefinition with isDeployed set to true.")
+    (:meaning "Maintains the integrity of the deployment lifecycle from pending to active or rolled-back states."))
+
+  (class :bpmn-process-modeling/ValidationRule
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :bpmn-process-modeling/entityId)
+    (:required [:bpmn-process-modeling/entityId :bpmn-process-modeling/ruleName :bpmn-process-modeling/ruleCategory :bpmn-process-modeling/severity :bpmn-process-modeling/isActive])
+    (:invariant "Every RuntimeDeployment with status 'active' must have at least one OperationalMetric recorded within the last monitoring interval.")
+    (:meaning "Ensures that all active deployments are monitored through operational metrics and alerting."))
+
+  (class :bpmn-process-modeling/RuntimeDeployment
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :bpmn-process-modeling/entityId)
+    (:required [:bpmn-process-modeling/entityId :bpmn-process-modeling/deploymentTarget :bpmn-process-modeling/status :bpmn-process-modeling/deployedAt :bpmn-process-modeling/executionCount])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A deployment record that binds a process definition to the bpmn-engine runtime for execution."))
+
+  (class :bpmn-process-modeling/OperationalMetric
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :bpmn-process-modeling/entityId)
+    (:required [:bpmn-process-modeling/entityId :bpmn-process-modeling/metricName :bpmn-process-modeling/metricValue :bpmn-process-modeling/alertLevel :bpmn-process-modeling/recordedAt])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A runtime metric or alert associated with process execution, supporting monitoring and observability."))
+
+  (relation :bpmn-process-modeling/containsProcessElement
+    (:from :bpmn-process-modeling/ProcessDefinition)
+    (:to :bpmn-process-modeling/ProcessElement)
+    (:foreign-key :bpmn-process-modeling/entityId))
+
+  (relation :bpmn-process-modeling/definesHumanTask
+    (:from :bpmn-process-modeling/ProcessElement)
+    (:to :bpmn-process-modeling/HumanTaskDefinition)
+    (:foreign-key :bpmn-process-modeling/entityId))
+
+  (relation :bpmn-process-modeling/validatesProcessDefinition
+    (:from :bpmn-process-modeling/ValidationRule)
+    (:to :bpmn-process-modeling/ProcessDefinition)
+    (:foreign-key :bpmn-process-modeling/entityId))
+
+  (relation :bpmn-process-modeling/deploysProcessDefinition
+    (:from :bpmn-process-modeling/ProcessDefinition)
+    (:to :bpmn-process-modeling/RuntimeDeployment)
+    (:foreign-key :bpmn-process-modeling/entityId))
+
+  (relation :bpmn-process-modeling/producesOperationalMetric
+    (:from :bpmn-process-modeling/RuntimeDeployment)
+    (:to :bpmn-process-modeling/OperationalMetric)
+    (:foreign-key :bpmn-process-modeling/entityId))
+
+  (cross-relation :bpmn-process-modeling/bpmnProcessModelingToRepositoryAnchor
+    (:from :bpmn-process-modeling/ProcessDefinition)
+    (:target-ontology "west-manifest.governance-core")
+    (:to :gov/RepositoryAnchor)
+    (:foreign-key :bpmn-process-modeling/repositoryAnchorId))
+
+  (cross-relation :bpmn-process-modeling/bpmnProcessModelingToCanonicalParent
+    (:from :bpmn-process-modeling/ProcessDefinition)
+    (:target-ontology "itonami.oac.keisan.shushu")
+    (:to :oac/SekaiShushuDomain)
+    (:foreign-key :bpmn-process-modeling/canonicalTargetId))
+
+  (action :bpmn-process-modeling/deploy-process-definition
+    (:target :bpmn-process-modeling/RuntimeDeployment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new runtime deployment record and binds the specified process definition to the bpmn-engine runtime."))
+
+  (action :bpmn-process-modeling/validate-process-structure
+    (:target :bpmn-process-modeling/ValidationRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Applies all active validation rules to a process definition and records any violations found."))
+
+  (action :bpmn-process-modeling/escalate-human-task
+    (:target :bpmn-process-modeling/HumanTaskDefinition)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Triggers an escalation for a human task that has exceeded its SLA duration, reassigning to a higher-authority role."))
+
+  (action :bpmn-process-modeling/record-operational-alert
+    (:target :bpmn-process-modeling/OperationalMetric)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Logs a new operational metric or alert from runtime monitoring, including tracing and performance data."))
+
+  (action :bpmn-process-modeling/rollback-deployment
+    (:target :bpmn-process-modeling/RuntimeDeployment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks an active runtime deployment as rolled-back and halts further process instance execution from it."))
+
+)
